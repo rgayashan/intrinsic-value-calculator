@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>DCF Intrinsic Value Calculator</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#080b11;--bg2:#0e1118;--bg3:#13171f;--card:#0f1219;
+  --border:rgba(255,255,255,0.06);--border-h:rgba(255,255,255,0.13);
+  --accent:#00e5a0;--accent2:#00b8ff;--accent3:#b48cff;
+  --accent-dim:rgba(0,229,160,0.1);--accent2-dim:rgba(0,184,255,0.08);
+  --danger:#ff4d6d;--danger-dim:rgba(255,77,109,0.1);
+  --text:#eef0f7;--text2:#7d8899;--text3:#434d5e;
+  --warning:#ffb830;
+  --fh:'Syne',sans-serif;--fm:'DM Mono',monospace;
+  --r:14px;--rs:8px;--tr:0.22s cubic-bezier(.4,0,.2,1)
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--fh);min-height:100vh;overflow-x:hidden;cursor:none}
+
+#cursor{position:fixed;width:10px;height:10px;border-radius:50%;background:var(--accent);pointer-events:none;z-index:9999;transform:translate(-50%,-50%);mix-blend-mode:screen;transition:width .2s,height .2s,opacity .2s}
+#cursor-ring{position:fixed;width:36px;height:36px;border-radius:50%;border:1px solid rgba(0,229,160,.35);pointer-events:none;z-index:9998;transform:translate(-50%,-50%);transition:left .11s ease,top .11s ease,width .25s,height .25s,border-color .25s}
+
+#bgCanvas{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.5}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,229,160,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(0,229,160,.025) 1px,transparent 1px);background-size:44px 44px;pointer-events:none;z-index:1}
+
+.orb{position:fixed;border-radius:50%;filter:blur(90px);pointer-events:none;z-index:0}
+.orb1{width:500px;height:500px;background:rgba(0,229,160,.055);top:-150px;right:-120px;animation:of1 9s ease-in-out infinite}
+.orb2{width:360px;height:360px;background:rgba(0,184,255,.05);bottom:80px;left:-100px;animation:of2 11s ease-in-out infinite}
+.orb3{width:260px;height:260px;background:rgba(180,140,255,.04);top:40%;left:40%;animation:of3 13s ease-in-out infinite}
+@keyframes of1{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-20px,-40px) scale(1.08)}}
+@keyframes of2{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(30px,-25px) scale(1.05)}}
+@keyframes of3{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-15px,20px) scale(1.1)}}
+
+.wrapper{position:relative;z-index:2;max-width:880px;margin:0 auto;padding:52px 24px 90px}
+
+.header{margin-bottom:52px;opacity:0;animation:fadeUp .8s .05s forwards}
+.htag{display:inline-flex;align-items:center;gap:7px;background:var(--accent-dim);border:1px solid rgba(0,229,160,.18);border-radius:100px;padding:5px 16px;font-size:11px;font-weight:700;color:var(--accent);letter-spacing:.1em;text-transform:uppercase;margin-bottom:18px}
+.htag-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);animation:blink 2s infinite}
+@keyframes blink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.3;transform:scale(.7)}}
+h1{font-size:clamp(30px,5.5vw,48px);font-weight:800;line-height:1.08;letter-spacing:-.025em}
+h1 .g1{background:linear-gradient(135deg,#fff 30%,rgba(255,255,255,.5));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+h1 .g2{background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.sub{margin-top:12px;font-size:14px;color:var(--text3);font-family:var(--fm);letter-spacing:.04em}
+.sub::after{content:'_';color:var(--accent);animation:blink 1s infinite}
+
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:30px;margin-bottom:22px;opacity:0;animation:fadeUp .65s forwards;position:relative;overflow:hidden;transition:border-color var(--tr),transform .3s cubic-bezier(.34,1.56,.64,1)}
+.card::before{content:'';position:absolute;inset:0;border-radius:var(--r);background:linear-gradient(135deg,rgba(0,229,160,.03),transparent 60%);opacity:0;transition:opacity .4s;pointer-events:none}
+.card:hover{border-color:var(--border-h);transform:translateY(-2px)}
+.card:hover::before{opacity:1}
+.card::after{content:'';position:absolute;top:0;left:-100%;width:60%;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.025),transparent);transition:left .65s ease;pointer-events:none}
+.card:hover::after{left:160%}
+.card:nth-child(1){animation-delay:.18s}
+.card:nth-child(2){animation-delay:.32s}
+.card:nth-child(3){animation-delay:.46s}
+
+.clabel{font-size:11px;font-weight:700;color:var(--text3);letter-spacing:.12em;text-transform:uppercase;margin-bottom:22px;display:flex;align-items:center;gap:8px}
+.clabel::after{content:'';flex:1;height:1px;background:var(--border)}
+
+.igrid{display:grid;grid-template-columns:repeat(2,1fr);gap:15px}
+@media(max-width:520px){.igrid{grid-template-columns:1fr}}
+.field{display:flex;flex-direction:column;gap:7px}
+.flabel{font-size:12px;color:var(--text2);font-weight:500;letter-spacing:.02em;transition:color var(--tr)}
+.field:focus-within .flabel{color:var(--accent)}
+.fwrap{position:relative;display:flex;align-items:center}
+.funit{position:absolute;right:14px;font-family:var(--fm);font-size:12px;color:var(--text3);pointer-events:none;transition:color var(--tr)}
+.fwrap:focus-within .funit{color:var(--accent)}
+input[type="number"]{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:var(--rs);padding:12px 42px 12px 14px;color:var(--text);font-family:var(--fm);font-size:15px;font-weight:500;outline:none;transition:border-color var(--tr),box-shadow var(--tr),background var(--tr);-moz-appearance:textfield}
+input[type="number"]::-webkit-inner-spin-button,input[type="number"]::-webkit-outer-spin-button{-webkit-appearance:none}
+input[type="number"]:focus{border-color:var(--accent);background:rgba(0,229,160,.035);box-shadow:0 0 0 3px rgba(0,229,160,.1),0 0 20px rgba(0,229,160,.06)}
+input[type="number"]:hover:not(:focus){border-color:var(--border-h)}
+
+#fcfList{display:flex;flex-direction:column;gap:10px}
+.fcf-row{display:flex;align-items:center;gap:10px;opacity:0;animation:slideIn .38s forwards}
+@keyframes slideIn{from{opacity:0;transform:translateX(-16px) scale(.97)}to{opacity:1;transform:translateX(0) scale(1)}}
+.fcf-badge{min-width:62px;font-size:11px;font-weight:700;color:var(--accent);font-family:var(--fm);letter-spacing:.05em;background:var(--accent-dim);border:1px solid rgba(0,229,160,.14);border-radius:6px;padding:6px 8px;text-align:center;transition:all .2s}
+.fcf-row:hover .fcf-badge{background:rgba(0,229,160,.18);border-color:rgba(0,229,160,.3)}
+.fcf-iw{flex:1;position:relative}
+.fcf-pre{position:absolute;left:12px;font-family:var(--fm);font-size:12px;color:var(--text3);pointer-events:none;top:50%;transform:translateY(-50%)}
+.fcf-iw input{padding-left:34px;padding-right:42px}
+.fcf-mn{position:absolute;right:12px;font-family:var(--fm);font-size:11px;color:var(--text3);top:50%;transform:translateY(-50%);pointer-events:none}
+.fcf-bar{width:4px;border-radius:2px 2px 0 0;background:linear-gradient(180deg,var(--accent),rgba(0,229,160,.3));opacity:.4;align-self:stretch;min-height:6px;transition:height .5s cubic-bezier(.34,1.56,.64,1),opacity .3s;flex-shrink:0}
+.fcf-row:hover .fcf-bar{opacity:.8}
+
+.del-btn{width:34px;height:34px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text3);font-size:20px;cursor:none;display:flex;align-items:center;justify-content:center;transition:all .22s cubic-bezier(.34,1.56,.64,1);flex-shrink:0;line-height:1}
+.del-btn:hover{background:var(--danger-dim);border-color:var(--danger);color:var(--danger);transform:scale(1.15) rotate(90deg)}
+.del-btn:active{transform:scale(.9)}
+
+.add-btn{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;margin-top:14px;padding:12px;border-radius:var(--rs);border:1px dashed rgba(0,229,160,.22);background:transparent;color:var(--accent);font-family:var(--fh);font-size:13px;font-weight:600;cursor:none;letter-spacing:.03em;transition:all .25s cubic-bezier(.34,1.56,.64,1);position:relative;overflow:hidden}
+.add-btn::before{content:'';position:absolute;inset:0;background:var(--accent-dim);opacity:0;transition:opacity .2s}
+.add-btn:hover{border-color:rgba(0,229,160,.55);transform:translateY(-2px)}
+.add-btn:hover::before{opacity:1}
+.add-btn:active{transform:scale(.97) translateY(0)}
+.plus-icon{width:22px;height:22px;border-radius:50%;background:var(--accent-dim);border:1px solid rgba(0,229,160,.25);display:flex;align-items:center;justify-content:center;font-size:17px;line-height:1;transition:transform .35s cubic-bezier(.34,1.56,.64,1)}
+.add-btn:hover .plus-icon{transform:rotate(90deg) scale(1.15)}
+
+.rgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:13px;margin-bottom:16px}
+@media(max-width:520px){.rgrid{grid-template-columns:1fr}}
+.metric{background:var(--bg3);border:1px solid var(--border);border-radius:var(--rs);padding:17px 18px;transition:all .28s cubic-bezier(.34,1.56,.64,1);position:relative;overflow:hidden}
+.metric::after{content:'';position:absolute;bottom:0;left:0;height:2px;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .55s ease}
+.metric:hover{border-color:var(--border-h);transform:translateY(-3px) scale(1.01)}
+.metric:hover::after{width:100%}
+.mlabel{font-size:11px;color:var(--text3);font-weight:700;letter-spacing:.09em;text-transform:uppercase;margin-bottom:7px}
+.mval{font-family:var(--fm);font-size:21px;font-weight:500;color:var(--text)}
+.metric.hl{background:linear-gradient(135deg,rgba(0,229,160,.07),rgba(0,184,255,.05));border-color:rgba(0,229,160,.2);grid-column:1/-1}
+.metric.hl .mval{font-size:34px;font-weight:700;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.metric.hl .mlabel{color:rgba(0,229,160,.55)}
+.metric.hl::after{background:linear-gradient(90deg,var(--accent),var(--accent2),var(--accent3))}
+
+.verdict{border-radius:var(--rs);padding:16px 20px;display:flex;align-items:center;gap:14px;transition:all .4s cubic-bezier(.4,0,.2,1);position:relative;overflow:hidden;margin-bottom:14px}
+.verdict::before{content:'';position:absolute;inset:0;opacity:.35;animation:vp 3s ease-in-out infinite}
+@keyframes vp{0%,100%{opacity:.35}50%{opacity:.65}}
+.v-icon{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;font-weight:700}
+.v-text{flex:1;line-height:1.45;font-size:13.5px;font-weight:600}
+.v-pct{font-family:var(--fm);font-size:22px;font-weight:700;flex-shrink:0}
+.verdict.under{background:rgba(0,229,160,.07);border:1px solid rgba(0,229,160,.22)}
+.verdict.under::before{background:radial-gradient(circle at 0% 50%,rgba(0,229,160,.15),transparent 60%)}
+.verdict.under .v-icon{background:rgba(0,229,160,.15);color:var(--accent)}
+.verdict.under .v-text,.verdict.under .v-pct{color:var(--accent)}
+.verdict.over{background:rgba(255,77,109,.07);border:1px solid rgba(255,77,109,.22)}
+.verdict.over::before{background:radial-gradient(circle at 0% 50%,rgba(255,77,109,.15),transparent 60%)}
+.verdict.over .v-icon{background:rgba(255,77,109,.15);color:var(--danger)}
+.verdict.over .v-text,.verdict.over .v-pct{color:var(--danger)}
+.verdict.fair{background:rgba(255,184,48,.07);border:1px solid rgba(255,184,48,.22)}
+.verdict.fair::before{background:radial-gradient(circle at 0% 50%,rgba(255,184,48,.15),transparent 60%)}
+.verdict.fair .v-icon{background:rgba(255,184,48,.15);color:var(--warning)}
+.verdict.fair .v-text,.verdict.fair .v-pct{color:var(--warning)}
+
+.cbar{background:var(--bg3);border:1px solid var(--border);border-radius:var(--rs);padding:18px 20px;transition:border-color var(--tr);margin-bottom:14px}
+.cbar:hover{border-color:var(--border-h)}
+.cbar-labels{display:flex;justify-content:space-between;font-size:12px;color:var(--text3);margin-bottom:12px;font-family:var(--fm)}
+.cbar-labels span{color:var(--text2);font-weight:500}
+.ptrack{height:7px;background:rgba(255,255,255,.04);border-radius:100px;position:relative}
+.pfill{height:100%;border-radius:100px;transition:width .65s cubic-bezier(.4,0,.2,1),background .4s}
+.pmarker{position:absolute;top:50%;transform:translate(-50%,-50%);width:16px;height:16px;border-radius:50%;border:2.5px solid var(--bg);transition:left .65s cubic-bezier(.4,0,.2,1),background .4s;box-shadow:0 0 12px rgba(0,0,0,.5)}
+.pmarker-lbl{position:absolute;top:-24px;transform:translateX(-50%);font-family:var(--fm);font-size:10px;white-space:nowrap;color:var(--text2)}
+
+.bchart-wrap{background:var(--bg3);border:1px solid var(--border);border-radius:var(--rs);padding:18px 20px;transition:border-color var(--tr)}
+.bchart-wrap:hover{border-color:var(--border-h)}
+.bchart-title{font-size:11px;font-weight:700;color:var(--text3);letter-spacing:.09em;text-transform:uppercase;margin-bottom:16px}
+.bchart{display:flex;align-items:flex-end;gap:8px;height:90px}
+.bbar-wrap{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;height:100%;position:relative}
+.bbar{width:100%;border-radius:4px 4px 0 0;min-height:3px;position:relative;cursor:default}
+.bbar-tip{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:var(--bg);border:1px solid var(--border-h);border-radius:6px;padding:4px 8px;font-family:var(--fm);font-size:10px;color:var(--text2);white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .18s;z-index:10}
+.bbar-wrap:hover .bbar-tip{opacity:1}
+.bbar-lbl{font-family:var(--fm);font-size:9px;color:var(--text3);letter-spacing:.03em}
+
+.particle{position:fixed;border-radius:50%;pointer-events:none;z-index:9997;animation:pfly .8s ease-out forwards}
+@keyframes pfly{0%{opacity:1;transform:translate(0,0) scale(1)}100%{opacity:0;transform:translate(var(--tx),var(--ty)) scale(0)}}
+
+@keyframes fadeUp{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:translateY(0)}}
+.counting{animation:numPop .38s cubic-bezier(.34,1.56,.64,1)}
+@keyframes numPop{0%{transform:scale(.8);opacity:.2}60%{transform:scale(1.07)}100%{transform:scale(1);opacity:1}}
+@keyframes iconBounce{from{transform:rotate(-180deg) scale(0)}to{transform:rotate(0) scale(1)}}
+
+.footer{text-align:center;margin-top:52px;font-size:12px;color:var(--text3);font-family:var(--fm)}
+.footer span{color:var(--accent)}
+</style>
+</head>
+<body>
+
+<canvas id="bgCanvas"></canvas>
+<div id="cursor"></div>
+<div id="cursor-ring"></div>
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+<div class="orb orb3"></div>
+
+<div class="wrapper">
+  <div class="header">
+    <div class="htag"><span class="htag-dot"></span>Equity Valuation Tool</div>
+    <h1><span class="g1">DCF </span><span class="g2">Intrinsic Value</span><br><span class="g1">Calculator</span></h1>
+    <p class="sub">// Discounted Free Cash Flow · Gordon Growth Model</p>
+  </div>
+
+  <div class="card">
+    <div class="clabel">Company Parameters</div>
+    <div class="igrid">
+      <div class="field"><div class="flabel">Market Share Price</div><div class="fwrap"><input type="number" id="sharePrice" value="35" step="0.1" oninput="calculate()"/><span class="funit">Rs.</span></div></div>
+      <div class="field"><div class="flabel">Shares Outstanding</div><div class="fwrap"><input type="number" id="shares" value="5" step="0.1" oninput="calculate()"/><span class="funit">Mn</span></div></div>
+      <div class="field"><div class="flabel">Discount Rate (r)</div><div class="fwrap"><input type="number" id="discRate" value="10" step="0.1" oninput="calculate()"/><span class="funit">%</span></div></div>
+      <div class="field"><div class="flabel">Terminal Growth Rate (g)</div><div class="fwrap"><input type="number" id="growthRate" value="3" step="0.1" oninput="calculate()"/><span class="funit">%</span></div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="clabel">Free Cash Flow Projections</div>
+    <div id="fcfList"></div>
+    <button class="add-btn" onclick="addYear()"><span class="plus-icon">+</span>Add projection year</button>
+  </div>
+
+  <div class="card">
+    <div class="clabel">Valuation Output</div>
+    <div class="rgrid">
+      <div class="metric"><div class="mlabel">PV of FCFs</div><div class="mval" id="pvFCF">—</div></div>
+      <div class="metric"><div class="mlabel">Terminal Value</div><div class="mval" id="tvVal">—</div></div>
+      <div class="metric"><div class="mlabel">PV of Terminal Value</div><div class="mval" id="pvTV">—</div></div>
+      <div class="metric"><div class="mlabel">Total Intrinsic Value</div><div class="mval" id="totalVal">—</div></div>
+      <div class="metric hl"><div class="mlabel">Intrinsic Share Price</div><div class="mval" id="intrinsicPrice">—</div></div>
+    </div>
+    <div class="verdict fair" id="verdict">
+      <div class="v-icon" id="vIcon">◈</div>
+      <div class="v-text" id="vText">Enter values to see valuation verdict</div>
+      <div class="v-pct" id="vPct">—</div>
+    </div>
+    <div class="cbar">
+      <div class="cbar-labels"><div>Market: <span id="lMarket">Rs. 35</span></div><div>Intrinsic: <span id="lIntrinsic">Rs. —</span></div></div>
+      <div class="ptrack">
+        <div class="pfill" id="pFill" style="width:50%;background:var(--warning)"></div>
+        <div class="pmarker" id="pMarker" style="left:50%;background:var(--warning)"><div class="pmarker-lbl" id="pMarkerLbl">Market</div></div>
+      </div>
+    </div>
+    <div class="bchart-wrap">
+      <div class="bchart-title">FCF Timeline · Discounted Present Values</div>
+      <div class="bchart" id="barChart"></div>
+    </div>
+  </div>
+
+  <div class="footer">Built with <span>DCF</span> · Gordon Growth Model · CSE Equity Valuation · © 2026</div>
+</div>
+
+<script>
+/* ── cursor ── */
+const cur=document.getElementById('cursor'),ring=document.getElementById('cursor-ring');
+let mx=0,my=0,rx=0,ry=0;
+document.addEventListener('mousemove',e=>{
+  mx=e.clientX;my=e.clientY;
+  cur.style.left=mx+'px';cur.style.top=my+'px';
+});
+(function lerpCur(){rx+=(mx-rx)*.12;ry+=(my-ry)*.12;ring.style.left=rx+'px';ring.style.top=ry+'px';requestAnimationFrame(lerpCur)})();
+document.addEventListener('mousedown',()=>{cur.style.width='16px';cur.style.height='16px';cur.style.opacity='.6'});
+document.addEventListener('mouseup',()=>{cur.style.width='10px';cur.style.height='10px';cur.style.opacity='1'});
+
+/* ── particle burst ── */
+function burst(x,y,col){
+  for(let i=0;i<12;i++){
+    const p=document.createElement('div');p.className='particle';
+    const a=Math.random()*Math.PI*2,d=28+Math.random()*55;
+    const s=2+Math.random()*5;
+    p.style.cssText=`left:${x}px;top:${y}px;width:${s}px;height:${s}px;background:${col};--tx:${Math.cos(a)*d}px;--ty:${Math.sin(a)*d}px;`;
+    document.body.appendChild(p);setTimeout(()=>p.remove(),850);
+  }
+}
+
+/* ── canvas bg ── */
+const canvas=document.getElementById('bgCanvas'),ctx=canvas.getContext('2d');
+let W,H,dots=[];
+function resizeCv(){
+  W=canvas.width=window.innerWidth;H=canvas.height=window.innerHeight;
+  dots=Array.from({length:60},()=>({x:Math.random()*W,y:Math.random()*H,r:.4+Math.random()*1.3,vx:(Math.random()-.5)*.22,vy:(Math.random()-.5)*.22,a:.15+Math.random()*.45}));
+}
+resizeCv();window.addEventListener('resize',resizeCv);
+(function drawBg(){
+  ctx.clearRect(0,0,W,H);
+  dots.forEach(d=>{d.x+=d.vx;d.y+=d.vy;if(d.x<0)d.x=W;if(d.x>W)d.x=0;if(d.y<0)d.y=H;if(d.y>H)d.y=0;ctx.beginPath();ctx.arc(d.x,d.y,d.r,0,Math.PI*2);ctx.fillStyle=`rgba(0,229,160,${d.a})`;ctx.fill();});
+  for(let i=0;i<dots.length;i++)for(let j=i+1;j<dots.length;j++){
+    const dx=dots[i].x-dots[j].x,dy=dots[i].y-dots[j].y,dist=Math.sqrt(dx*dx+dy*dy);
+    if(dist<105){ctx.beginPath();ctx.moveTo(dots[i].x,dots[i].y);ctx.lineTo(dots[j].x,dots[j].y);ctx.strokeStyle=`rgba(0,229,160,${.06*(1-dist/105)})`;ctx.lineWidth=.5;ctx.stroke();}
+  }
+  requestAnimationFrame(drawBg);
+})();
+
+/* ── animated number ── */
+function animNum(el,target,pre='',suf='',dec=1,dur=650){
+  const start=parseFloat(el.dataset.raw)||0;el.dataset.raw=target;
+  const t0=performance.now();
+  (function step(now){
+    const p=Math.min(1,(now-t0)/dur);
+    const e=1-Math.pow(1-p,4);
+    el.textContent=pre+(start+(target-start)*e).toFixed(dec)+suf;
+    if(p<1)requestAnimationFrame(step);else el.textContent=pre+target.toFixed(dec)+suf;
+  })(t0);
+  el.classList.remove('counting');void el.offsetWidth;el.classList.add('counting');
+}
+
+/* ── data ── */
+let fcfValues=[11.1,11.6,12.2,12.8,13.4];
+
+function renderFCF(){
+  const list=document.getElementById('fcfList');
+  const maxV=Math.max(...fcfValues,.01);
+  list.innerHTML='';
+  fcfValues.forEach((val,i)=>{
+    const row=document.createElement('div');
+    row.className='fcf-row';row.style.animationDelay=(i*.055)+'s';
+    const bh=Math.max(6,Math.round((val/maxV)*44));
+    row.innerHTML=`
+      <div class="fcf-badge">YR ${i+1}</div>
+      <div class="fcf-iw">
+        <span class="fcf-pre">Rs.</span>
+        <input type="number" value="${val}" step="0.1" data-i="${i}" oninput="onFCF(this)"/>
+        <span class="fcf-mn">Mn</span>
+      </div>
+      <div class="fcf-bar" style="height:${bh}px"></div>
+      <button class="del-btn" onclick="delYear(event,${i})">&#x2212;</button>`;
+    list.appendChild(row);
+  });
+  calculate();
+}
+
+function onFCF(el){
+  fcfValues[parseInt(el.dataset.i)]=parseFloat(el.value)||0;
+  const maxV=Math.max(...fcfValues,.01);
+  document.querySelectorAll('.fcf-bar').forEach((b,i)=>{b.style.height=Math.max(6,Math.round((fcfValues[i]/maxV)*44))+'px';});
+  calculate();
+}
+
+function addYear(){
+  const last=fcfValues.length?fcfValues[fcfValues.length-1]:10;
+  fcfValues.push(parseFloat((last*1.05).toFixed(1)));
+  renderFCF();
+  const btn=document.querySelector('.add-btn'),r=btn.getBoundingClientRect();
+  burst(r.left+r.width/2,r.top+r.height/2,'#00e5a0');
+}
+
+function delYear(e,i){
+  if(fcfValues.length<=1)return;
+  burst(e.clientX,e.clientY,'#ff4d6d');
+  const row=document.querySelectorAll('.fcf-row')[i];
+  row.style.transition='all .3s cubic-bezier(.4,0,.2,1)';
+  row.style.opacity='0';row.style.transform='translateX(22px) scale(.95)';
+  row.style.maxHeight=row.offsetHeight+'px';
+  setTimeout(()=>{row.style.maxHeight='0';row.style.overflow='hidden';row.style.marginBottom='0';},85);
+  setTimeout(()=>{fcfValues.splice(i,1);renderFCF();},320);
+}
+
+/* ── bar chart ── */
+const BAR_COLORS=['#00e5a0','#00d090','#00bc80','#00a870','#009460'];
+function renderBarChart(pvs,pvTV){
+  const chart=document.getElementById('barChart');
+  chart.innerHTML='';
+  const allV=[...pvs,pvTV],maxV=Math.max(...allV,.01);
+  pvs.forEach((pv,i)=>{
+    const pct=Math.round((pv/maxV)*100);
+    const w=document.createElement('div');w.className='bbar-wrap';
+    w.innerHTML=`
+      <div class="bbar" style="height:0;background:${BAR_COLORS[i%BAR_COLORS.length]};transition:height .6s cubic-bezier(.34,1.56,.64,1) ${i*.07}s">
+        <div class="bbar-tip">PV Y${i+1}: ${pv.toFixed(1)} Mn</div>
+      </div>
+      <div class="bbar-lbl">Y${i+1}</div>`;
+    chart.appendChild(w);
+    setTimeout(()=>w.querySelector('.bbar').style.height=pct+'%',60+i*65);
+  });
+  const tvPct=Math.round((pvTV/maxV)*100);
+  const tw=document.createElement('div');tw.className='bbar-wrap';
+  tw.innerHTML=`
+    <div class="bbar" style="height:0;background:linear-gradient(180deg,#00b8ff,#006bb8);transition:height .6s cubic-bezier(.34,1.56,.64,1) ${pvs.length*.07}s">
+      <div class="bbar-tip">PV of TV: ${pvTV.toFixed(1)} Mn</div>
+    </div>
+    <div class="bbar-lbl">TV</div>`;
+  chart.appendChild(tw);
+  setTimeout(()=>tw.querySelector('.bbar').style.height=tvPct+'%',60+pvs.length*65);
+}
+
+/* ── calculate ── */
+function calculate(){
+  const r=parseFloat(document.getElementById('discRate').value)/100;
+  const g=parseFloat(document.getElementById('growthRate').value)/100;
+  const shares=parseFloat(document.getElementById('shares').value);
+  const mp=parseFloat(document.getElementById('sharePrice').value);
+  document.getElementById('lMarket').textContent='Rs. '+mp.toFixed(1);
+  if(!fcfValues.length||r<=g||!shares)return;
+
+  const pvs=fcfValues.map((f,i)=>f/Math.pow(1+r,i+1));
+  const pvFCF=pvs.reduce((a,b)=>a+b,0);
+  const lastFCF=fcfValues[fcfValues.length-1];
+  const tv=(lastFCF*(1+g))/(r-g);
+  const pvTV=tv/Math.pow(1+r,fcfValues.length);
+  const total=pvFCF+pvTV;
+  const intrinsic=total/shares;
+  const pct=((intrinsic-mp)/mp)*100;
+
+  animNum(document.getElementById('pvFCF'),pvFCF,'Rs. ',' Mn',1);
+  animNum(document.getElementById('tvVal'),tv,'Rs. ',' Mn',1);
+  animNum(document.getElementById('pvTV'),pvTV,'Rs. ',' Mn',1);
+  animNum(document.getElementById('totalVal'),total,'Rs. ',' Mn',1);
+  animNum(document.getElementById('intrinsicPrice'),intrinsic,'Rs. ','',1,900);
+  document.getElementById('lIntrinsic').textContent='Rs. '+intrinsic.toFixed(1);
+
+  const lo=Math.min(mp,intrinsic)*.88,hi=Math.max(mp,intrinsic)*1.12;
+  const rng=hi-lo||1;
+  const iFill=Math.min(97,Math.max(3,((intrinsic-lo)/rng)*100));
+  const mFill=Math.min(97,Math.max(3,((mp-lo)/rng)*100));
+  document.getElementById('pFill').style.width=iFill+'%';
+  document.getElementById('pMarker').style.left=mFill+'%';
+  document.getElementById('pMarkerLbl').textContent='Rs.'+mp.toFixed(0);
+
+  const verdict=document.getElementById('verdict');
+  const vIcon=document.getElementById('vIcon');
+  const vText=document.getElementById('vText');
+  const vPct=document.getElementById('vPct');
+  const fill=document.getElementById('pFill');
+  const marker=document.getElementById('pMarker');
+
+  if(pct>5){
+    verdict.className='verdict under';fill.style.background='var(--accent)';marker.style.background='var(--accent)';
+    vIcon.textContent='↑';vText.textContent='Undervalued — trading below intrinsic value. Potential buying opportunity.';vPct.textContent='+'+pct.toFixed(1)+'%';
+  } else if(pct<-5){
+    verdict.className='verdict over';fill.style.background='var(--danger)';marker.style.background='var(--danger)';
+    vIcon.textContent='↓';vText.textContent='Overvalued — trading above intrinsic value. Exercise caution.';vPct.textContent=pct.toFixed(1)+'%';
+  } else {
+    verdict.className='verdict fair';fill.style.background='var(--warning)';marker.style.background='var(--warning)';
+    vIcon.textContent='◈';vText.textContent='Fairly valued — within ±5% of intrinsic price.';vPct.textContent=(pct>=0?'+':'')+pct.toFixed(1)+'%';
+  }
+  vIcon.style.animation='none';void vIcon.offsetWidth;vIcon.style.animation='iconBounce .5s cubic-bezier(.34,1.56,.64,1)';
+
+  renderBarChart(pvs,pvTV);
+}
+
+renderFCF();
+</script>
+</body>
+</html>
